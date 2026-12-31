@@ -392,13 +392,13 @@
       font-size: 1.15rem;
     }
 
-    /* Polaroid Gallery */
+    /* Polaroid Gallery: balanced 3 + 2 centered layout on desktop */
     .polaroid-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 32px;
-      align-items: center;
-      justify-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 34px 32px;
+      align-items: stretch;
+      justify-content: center;
     }
 
     .polaroid {
@@ -406,8 +406,12 @@
       color: #2c162b;
       padding: 14px 14px 20px;
       border-radius: 6px;
-      width: 100%;
-      max-width: 300px;
+      flex: 0 1 300px;
+      width: 300px;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
       transition: transform 0.35s ease, box-shadow 0.35s ease;
       position: relative;
@@ -594,9 +598,48 @@
       .time-box .num { font-size: 1.65rem; }
       .music-player { left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100vw - 24px); }
     }
+
+    /* Lock screen: hides everything except countdown until timer hits 0 */
+    body.locked #letter,
+    body.locked #memories,
+    body.locked #notes,
+    body.locked footer,
+    body.locked .top-music-wrap,
+    body.locked .cta-group {
+      display: none !important;
+    }
+    body.locked.ready-to-celebrate .cta-group {
+      display: flex !important;
+    }
+    body.locked.ready-to-celebrate .cta-group .btn-outline,
+    body.locked.ready-to-celebrate .lock-note {
+      display: none !important;
+    }
+    body.locked .hero {
+      min-height: 100vh;
+      justify-content: center;
+    }
+    .lock-note {
+      display: none;
+      margin-top: 10px;
+      font-size: 0.92rem;
+      color: var(--rose-gold);
+      opacity: 0.9;
+    }
+    body.locked .lock-note {
+      display: block;
+    }
+    .music-error {
+      display: none;
+      font-size: 0.72rem;
+      color: #ffb4a2;
+      text-align: center;
+      margin-top: 2px;
+    }
+
   </style>
 </head>
-<body>
+<body class="locked">
   <canvas id="stars-canvas"></canvas>
   <canvas id="fireworks-canvas"></canvas>
   <div class="hearts-layer" id="hearts-layer"></div>
@@ -628,7 +671,8 @@
             </div>
           </div>
         </div>
-        <audio id="bg-music" src="Stephen Sanchez & Em Beihold - Until I Found You (Em Beihold Version) (1).mp3" loop preload="metadata"></audio>
+        <audio id="bg-music" src="./song.mp3" loop preload="auto"></audio>
+        <div class="music-error" id="music-error">Couldn't load song.mp3 — check that it's uploaded in the same folder with exact lowercase spelling.</div>
       </div>
 
       <div class="countdown" id="countdown">
@@ -638,6 +682,7 @@
         <div class="time-box"><span class="num" id="seconds">00</span><span class="label">Secs</span></div>
       </div>
 
+      <p class="lock-note" id="lock-note">✨ A little surprise unlocks when the countdown hits zero ✨</p>
       <div class="cta-group">
         <button class="btn btn-primary" id="celebrate-btn">Celebrate Now ✨</button>
         <a href="#memories" class="btn btn-outline" style="text-decoration:none;">Our Memories ♥</a>
@@ -786,6 +831,9 @@
         document.getElementById('hours').textContent = '00';
         document.getElementById('minutes').textContent = '00';
         document.getElementById('seconds').textContent = '00';
+        if (document.body.classList.contains('locked')) {
+          document.body.classList.add('ready-to-celebrate');
+        }
         return;
       }
       const d = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -797,8 +845,7 @@
       document.getElementById('minutes').textContent = String(m).padStart(2, '0');
       document.getElementById('seconds').textContent = String(s).padStart(2, '0');
     }
-    updateCountdown();
-    setInterval(updateCountdown, 1000);
+
 
     // Typewriter Love Letter
     const letterContent = `My love,
@@ -811,6 +858,7 @@ Here's to 365 more days of annoying you, holding you close, and falling for you 
 
     const letterEl = document.getElementById('love-letter-text');
     let idx = 0;
+    let letterStarted = false;
     function typeLetter() {
       if (idx < letterContent.length) {
         letterEl.textContent += letterContent.charAt(idx);
@@ -818,7 +866,6 @@ Here's to 365 more days of annoying you, holding you close, and falling for you 
         setTimeout(typeLetter, 32);
       }
     }
-    typeLetter();
 
     // Fireworks
     let particles = [];
@@ -857,7 +904,12 @@ Here's to 365 more days of annoying you, holding you close, and falling for you 
     }
     animateFireworks();
 
-    document.getElementById('celebrate-btn').addEventListener('click', () => {
+    function unlockAndCelebrate() {
+      document.body.classList.remove('locked', 'ready-to-celebrate');
+      if (typeof letterStarted !== 'undefined' && !letterStarted) {
+        letterStarted = true;
+        typeLetter();
+      }
       for (let i = 0; i < 5; i++) {
         setTimeout(() => {
           launchFirework(
@@ -866,8 +918,21 @@ Here's to 365 more days of annoying you, holding you close, and falling for you 
           );
         }, i * 240);
       }
+      const aud = document.getElementById('bg-music');
+      const vDisc = document.getElementById('vinyl-disc');
+      const pBtn = document.getElementById('music-play-btn');
+      if (aud && aud.paused) {
+        aud.play().then(() => {
+          if (pBtn) pBtn.textContent = '⏸';
+          if (vDisc) vDisc.classList.remove('paused');
+        }).catch(() => {
+          const errEl = document.getElementById('music-error');
+          if (errEl) errEl.style.display = 'block';
+        });
+      }
+    }
 
-    });
+    document.getElementById('celebrate-btn').addEventListener('click', unlockAndCelebrate);
 
 
 
@@ -903,7 +968,9 @@ Here's to 365 more days of annoying you, holding you close, and falling for you 
         audio.play().then(() => {
           playBtn.textContent = '⏸';
           vinylDisc.classList.remove('paused');
-        }).catch(() => {});
+        }).catch(() => {
+          document.getElementById('music-error').style.display = 'block';
+        });
       } else {
         audio.pause();
         playBtn.textContent = '▶';
@@ -918,14 +985,28 @@ Here's to 365 more days of annoying you, holding you close, and falling for you 
       audio.currentTime = Math.max(0, Math.min(1, ratio)) * audio.duration;
     });
 
-    document.getElementById('celebrate-btn').addEventListener('click', () => {
-      if (audio.paused) {
-        audio.play().then(() => {
-          playBtn.textContent = '⏸';
-          vinylDisc.classList.remove('paused');
-        }).catch(() => {});
-      }
+
+
+    const musicErrorEl = document.getElementById('music-error');
+    audio.addEventListener('error', () => {
+      musicErrorEl.style.display = 'block';
     });
+    audio.addEventListener('canplay', () => {
+      musicErrorEl.style.display = 'none';
+    });
+
+    // Optional URL helpers for testing: ?ready=1 (shows Celebrate trigger) or ?unlock=1 (shows full page)
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('unlock') === '1') {
+      document.body.classList.remove('locked', 'ready-to-celebrate');
+      if (!letterStarted) { letterStarted = true; typeLetter(); }
+    } else if (params.get('ready') === '1') {
+      document.body.classList.add('locked', 'ready-to-celebrate');
+    }
+
+    // Start countdown after all helpers are ready
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
   </script>
 </body>
 </html>
