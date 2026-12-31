@@ -575,12 +575,49 @@
     const fill = document.getElementById('fill');
     const err = document.getElementById('track-err');
 
-    function playAudio() {
+   let fadeTimer = null;
+
+    function fadeAudio(targetVolume = 0.85, durationMs = 2500, onDone = null) {
+      clearInterval(fadeTimer);
+      const startVolume = audio.volume;
+      const delta = targetVolume - startVolume;
+      const steps = Math.max(1, Math.round(durationMs / 50));
+      let i = 0;
+
+      fadeTimer = setInterval(() => {
+        i += 1;
+        const progress = Math.min(1, i / steps);
+        // Smooth ease-out curve
+        const eased = 1 - Math.pow(1 - progress, 2);
+        audio.volume = Math.min(1, Math.max(0, startVolume + delta * eased));
+
+        if (progress >= 1) {
+          clearInterval(fadeTimer);
+          fadeTimer = null;
+          if (onDone) onDone();
+        }
+      }, 50);
+    }
+
+    function playAudio({ fade = true } = {}) {
+      clearInterval(fadeTimer);
+      if (fade) audio.volume = 0;
       audio.play().then(() => {
         toggle.textContent = '❚❚';
         vinyl.classList.add('playing');
         err.style.display = 'none';
+        if (fade) fadeAudio(0.85, 2500);
+        else audio.volume = 0.85;
       }).catch(() => {});
+    }
+
+    function pauseAudio() {
+      toggle.textContent = '▶';
+      vinyl.classList.remove('playing');
+      fadeAudio(0, 250, () => {
+        audio.pause();
+        audio.volume = 0.85;
+      });
     }
 
     document.getElementById('celebrate-btn').addEventListener('click', () => {
